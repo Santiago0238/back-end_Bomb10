@@ -5,7 +5,7 @@ import java.util.Map;
 
 import com.taller.proye01.model.Rol;
 
-public interface Rolservice {
+public interface RolService {
 	public List<Rol> listar();
 
 	public Rol buscarPorId(Integer id);

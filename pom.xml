@@ -126,6 +126,22 @@
 
 	<build>
 		<plugins>
+			<!-- Lombok como procesador de anotaciones explícito: javac genera los
+			     getters/setters aunque no lo descubra en el classpath (JDK 23+). La
+			     versión la fija spring-boot-starter-parent (lombok.version). -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-compiler-plugin</artifactId>
+				<configuration>
+					<annotationProcessorPaths>
+						<path>
+							<groupId>org.projectlombok</groupId>
+							<artifactId>lombok</artifactId>
+							<version>${lombok.version}</version>
+						</path>
+					</annotationProcessorPaths>
+				</configuration>
+			</plugin>
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>

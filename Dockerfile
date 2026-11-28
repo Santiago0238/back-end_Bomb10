@@ -8,7 +8,8 @@ COPY pom.xml .
 RUN mvn -q -B dependency:go-offline
 COPY src ./src
 # Los tests necesitan una base de datos local; se ejecutan en el PC, no aquí.
-RUN mvn -q -B package -DskipTests
+# Sin -q: si algo falla, el log de Render muestra el error completo del compilador.
+RUN mvn -B package -DskipTests
 
 FROM eclipse-temurin:17-jre
 WORKDIR /app

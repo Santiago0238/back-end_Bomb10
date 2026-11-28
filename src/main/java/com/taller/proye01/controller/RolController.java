@@ -7,7 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import com.taller.proye01.servicio.Rolservice;
+import com.taller.proye01.servicio.RolService;
 
 @RestController
 @RequestMapping("/api/roles")
@@ -15,7 +15,7 @@ import com.taller.proye01.servicio.Rolservice;
 public class RolController {
 
     @Autowired
-    private Rolservice rolService;
+    private RolService rolService;
 
     @GetMapping
     public ResponseEntity<List<Map<String, Object>>> listar() {

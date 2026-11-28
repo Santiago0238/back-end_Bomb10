@@ -22,10 +22,10 @@ import com.taller.proye01.repository.ModuloRepo;
 import com.taller.proye01.repository.RolModuloRepo;
 import com.taller.proye01.repository.RolRepo;
 import com.taller.proye01.repository.UsuarioRepo;
-import com.taller.proye01.servicio.Rolservice;
+import com.taller.proye01.servicio.RolService;
 
 @Service
-public class RolServiceImpl implements Rolservice {
+public class RolServiceImpl implements RolService {
 
     private final RolRepo rolRepository;
     private final UsuarioRepo usuarioRepo;
