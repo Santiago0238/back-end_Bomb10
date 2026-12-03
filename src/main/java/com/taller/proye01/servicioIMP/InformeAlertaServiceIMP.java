@@ -69,6 +69,14 @@ public class InformeAlertaServiceIMP implements InformeAlertaService {
 
         ComunidadInformeDTO comunidadDTO = null;
 
+        Comunidad comunidad = alerta.getComunidad();
+        if (comunidad != null) {
+            comunidadDTO = new ComunidadInformeDTO(
+                    comunidad.getId(),
+                    comunidad.getNombre(),
+                    comunidadRepo.calcularDistancia(comunidad.getId(), latitud, longitud));
+        }
+
        
 
         List<ZonaRiesgo> zonas =

@@ -46,4 +46,13 @@ public interface RutaRepo extends JpaRepository<Ruta, Integer> {
 			""", nativeQuery = true)
 	List<RutaDTO> filtrarPorAreaEspacial(String wktArea);
 
+	// Listado de gestión: autor de la carga y usuario que la verificó en una sola consulta.
+	@Query("""
+			SELECT r FROM Ruta r
+			LEFT JOIN FETCH r.usuario
+			LEFT JOIN FETCH r.verificadoPor
+			ORDER BY r.fechaCreacion DESC
+			""")
+	List<Ruta> listarConUsuarios();
+
 }

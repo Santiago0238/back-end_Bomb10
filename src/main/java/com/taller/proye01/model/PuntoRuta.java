@@ -34,7 +34,7 @@ public class PuntoRuta {
     private Timestamp tiempo;
 
     @JsonIgnore
-    @Column(
+    @Column(	
         name = "punto",
         columnDefinition = "geometry(PointZ,4326)"
     )

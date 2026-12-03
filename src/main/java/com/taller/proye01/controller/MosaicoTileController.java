@@ -61,7 +61,7 @@ public class MosaicoTileController {
 	}
 
 	@GetMapping(value = "/eox/{capa}/{z}/{x}/{y}.jpg", produces = MediaType.IMAGE_JPEG_VALUE)
-	@Cacheable(cacheNames = "eoxTiles", key = "#capa + ':' + #z + ':' + #x + ':' + #y + ':' + (#fecha != null ? #fecha.toString() : 'actual')")
+	@Cacheable(cacheNames = "eoxTiles", key = "#capa + ':' + #z + ':' + #x + ':' + #y + ':' + (#fecha != null ? #fecha.toString() : 'actual')", unless = "#result.statusCode.value() != 200")
 	public ResponseEntity<byte[]> teselaEox(
 			@PathVariable String capa, @PathVariable int z, @PathVariable int x, @PathVariable int y,
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha) {
@@ -74,7 +74,7 @@ public class MosaicoTileController {
 	}
 
 	@GetMapping(value = "/sentinelhub/{capa}/{z}/{x}/{y}.png", produces = MediaType.IMAGE_PNG_VALUE)
-	@Cacheable(cacheNames = "sentinelHubTiles", key = "#capa + ':' + #z + ':' + #x + ':' + #y + ':' + (#fecha != null ? #fecha.toString() : 'actual')")
+	@Cacheable(cacheNames = "sentinelHubTiles", key = "#capa + ':' + #z + ':' + #x + ':' + #y + ':' + (#fecha != null ? #fecha.toString() : 'actual')", unless = "#result.statusCode.value() != 200")
 	public ResponseEntity<byte[]> teselaSentinelHub(
 			@PathVariable String capa, @PathVariable int z, @PathVariable int x, @PathVariable int y,
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha) {

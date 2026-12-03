@@ -45,6 +45,18 @@ public class Alerta {
     private Usuario usuario;
 
  
+    // Comunidad afectada: la elegida en el formulario o, si no se elige,
+    // la más cercana a la ubicación de la alerta.
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "id_comunidad")
+    @JsonIgnoreProperties({
+        "hibernateLazyInitializer",
+        "handler",
+        "ubicacion",
+        "zonaRiesgo"
+    })
+    private Comunidad comunidad;
+
     @Column(name = "tipo_incendio", length = 100)
     private String tipoIncendio;
 

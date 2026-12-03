@@ -16,6 +16,7 @@ import com.taller.proye01.model.Comunidad;
 
 import com.taller.proye01.model.ZonaRiesgo;
 
+import com.taller.proye01.repository.AlertaRepo;
 import com.taller.proye01.repository.ZonaDeRiesgoRepo;
 import com.taller.proye01.repository.comunidadRepo;
 import com.taller.proye01.servicio.ComunidadService;
@@ -28,6 +29,7 @@ public class ComunidadServiceIMP implements ComunidadService {
 
 	private final comunidadRepo comunidadRepository;
 	private final ZonaDeRiesgoRepo zonaRiesgoRepository;
+	private final AlertaRepo alertaRepository;
 
 	private final GeometryFactory geometryFactory = new GeometryFactory(new PrecisionModel(), 4326);
 
@@ -77,6 +79,8 @@ public class ComunidadServiceIMP implements ComunidadService {
 		Comunidad comunidad = comunidadRepository.findById(id)
 				.orElseThrow(() -> new RuntimeException("Comunidad no encontrada"));
 
+		// Las alertas de esta comunidad se conservan, sin comunidad.
+		alertaRepository.quitarComunidad(id);
 		comunidadRepository.delete(comunidad);
 
 		Map<String, Object> respuesta = new LinkedHashMap<>();

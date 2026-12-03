@@ -36,12 +36,32 @@ public class RutaController {
         this.prutaRepo = prutaRepo;
     }
 
+    // Listado de gestión: ruta + usuario que la cargó + estado de verificación.
+    // La línea y los puntos de interés se obtienen de /api/rutas/geojson.
     @GetMapping
-    public List<Ruta> listarRutasCompletas() {
-        // Los puntos no se serializan (@JsonIgnore): la línea y los puntos de
-        // interés se obtienen de /api/rutas/geojson. Antes aquí se consultaban
-        // todos los vértices de cada ruta sin usarlos.
-        return rutaRepo.findAll();
+    public List<Map<String, Object>> listarRutasCompletas() {
+        return rutaService.listarParaGestion();
+    }
+
+    // Verificación: { "estado": "VERIFICADA" | "RECHAZADA" | "PENDIENTE", "observacion": "..." }.
+    // Quien verifica es siempre el usuario de la sesión.
+    @PutMapping("/{id}/verificacion")
+    public ResponseEntity<Map<String, Object>> verificarRuta(
+            @PathVariable Integer id,
+            @RequestBody Map<String, Object> payload,
+            @AuthenticationPrincipal SesionUsuario sesion) {
+
+        if (sesion == null || sesion.id() == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Debe iniciar sesión");
+        }
+
+        Object estado = payload.get("estado");
+        Object observacion = payload.get("observacion");
+        return ResponseEntity.ok(rutaService.verificarRuta(
+                id,
+                estado != null ? estado.toString() : null,
+                observacion != null ? observacion.toString() : null,
+                sesion.id()));
     }
     @PostMapping(
     	    value = "/importar/kml",
@@ -64,9 +84,18 @@ public class RutaController {
     	        @RequestParam(
     	            value = "descripcion",
     	            required = false
-    	        ) String descripcion
+    	        ) String descripcion,
+
+    	        @AuthenticationPrincipal SesionUsuario sesion
 
     	) {
+
+    	    // El autor es el usuario de la sesión (JWT), no el usuarioId que envíe el
+    	    // cliente: así "Cargada por" siempre corresponde a quien subió el KML.
+    	    if (sesion == null || sesion.id() == null) {
+    	        throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Debe iniciar sesión");
+    	    }
+    	    usuarioId = sesion.id();
 
     	    try {
 

@@ -9,9 +9,11 @@ import org.springframework.web.bind.annotation.*;
 
 import com.taller.proye01.DTO.AlertaRequestDTO;
 import com.taller.proye01.DTO.AlertaResponseDTO;
+import com.taller.proye01.DTO.AvisoAsociadoDTO;
 import com.taller.proye01.DTO.ComunidadAlertaDTO;
 import com.taller.proye01.DTO.UsuarioAlertaDTO;
 import com.taller.proye01.model.Alerta;
+import com.taller.proye01.servicio.AlertaAvisoService;
 import com.taller.proye01.servicio.AlertaService;
 
 @RestController
@@ -20,9 +22,29 @@ import com.taller.proye01.servicio.AlertaService;
 public class AlertaController {
 
 	private final AlertaService alertaService;
+	private final AlertaAvisoService alertaAvisoService;
 
-	public AlertaController(AlertaService alertaService) {
+	public AlertaController(AlertaService alertaService, AlertaAvisoService alertaAvisoService) {
 		this.alertaService = alertaService;
+		this.alertaAvisoService = alertaAvisoService;
+	}
+
+	// ---------- Avisos ciudadanos que respaldan la alerta (alerta_aviso) ----------
+
+	@GetMapping("/{id}/avisos")
+	public ResponseEntity<List<AvisoAsociadoDTO>> listarAvisos(@PathVariable Integer id) {
+		return ResponseEntity.ok(alertaAvisoService.listarAvisosDeAlerta(id));
+	}
+
+	@PostMapping("/{id}/avisos/{idAviso}")
+	public ResponseEntity<AvisoAsociadoDTO> asociarAviso(@PathVariable Integer id, @PathVariable Integer idAviso) {
+		return ResponseEntity.ok(alertaAvisoService.asociar(id, idAviso));
+	}
+
+	@DeleteMapping("/{id}/avisos/{idAviso}")
+	public ResponseEntity<Void> desasociarAviso(@PathVariable Integer id, @PathVariable Integer idAviso) {
+		alertaAvisoService.desasociar(id, idAviso);
+		return ResponseEntity.noContent().build();
 	}
 
 	@GetMapping
@@ -195,7 +217,12 @@ public class AlertaController {
 
 		ComunidadAlertaDTO comunidadDTO = null;
 
-		
+		if (alerta.getComunidad() != null) {
+			comunidadDTO = new ComunidadAlertaDTO(
+					alerta.getComunidad().getId(),
+					alerta.getComunidad().getNombre()
+			);
+		}
 
 		Double latitud = null;
 		Double longitud = null;

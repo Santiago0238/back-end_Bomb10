@@ -10,6 +10,7 @@ import org.springframework.cache.support.SimpleCacheManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.List;
@@ -22,7 +23,11 @@ public class MosaicoConfig {
 	@Bean
 	public RestTemplate restTemplate() {
 
-		return new RestTemplate();
+		// Sin límite, una descarga trabada dejaba ocupado el servidor.
+		SimpleClientHttpRequestFactory fabrica = new SimpleClientHttpRequestFactory();
+		fabrica.setConnectTimeout(10_000);
+		fabrica.setReadTimeout(55_000);
+		return new RestTemplate(fabrica);
 	}
 
 	@Bean

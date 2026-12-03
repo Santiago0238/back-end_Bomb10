@@ -77,6 +77,8 @@ public class IncendioServiceImp implements IncendioService {
 
         incendio.setActivo(true);
         incendio.setHistorico(false);
+        // Antes quedaba NULL: se registra el momento de alta en el sistema.
+        incendio.setFechaRegistro(new Timestamp(System.currentTimeMillis()));
 
         Incendio guardado = incendioRepository.save(incendio);
 
@@ -368,6 +370,9 @@ public class IncendioServiceImp implements IncendioService {
         respuesta.put("activo", incendio.getActivo());
         respuesta.put("historico", incendio.getHistorico());
         respuesta.put("fechaRegistro", incendio.getFechaRegistro());
+        respuesta.put("poligono", incendio.getPoligono() != null
+                ? GeoJsonGeometryHelper.convertirGeometryAGeoJson(incendio.getPoligono())
+                : null);
 
         return respuesta;
     }
@@ -605,6 +610,10 @@ public class IncendioServiceImp implements IncendioService {
 
         foco.setIncendio(incendioGuardado);
         focoCalorRepository.save(foco);
+
+        // Área afectada inicial: la zona de detección del foco de origen.
+        incendioGuardado.setPoligono(PoligonoIncendio.desdeFocos(List.of(foco)));
+        incendioGuardado = incendioRepository.save(incendioGuardado);
 
         return convertirARespuesta(incendioGuardado);
     }

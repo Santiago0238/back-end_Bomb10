@@ -76,9 +76,14 @@ public class Incendio {
     @Column(name = "historico")
     private Boolean historico;
 
-    @Column(name = "fecha_registro")
+    // Fecha en que se registró en el sistema: se asigna al insertar y no se
+    // modifica en las actualizaciones.
+    @Column(name = "fecha_registro", updatable = false)
     private Timestamp fechaRegistro;
 
+    // Área afectada: polígono envolvente de los focos asociados
+    // (ver servicioIMP.PoligonoIncendio). Se expone como GeoJSON en la respuesta.
+    @JsonIgnore
     @Column(name = "poligono", columnDefinition = "geometry(MultiPolygon,4326)")
     private MultiPolygon poligono;
 
@@ -90,6 +95,10 @@ public class Incendio {
     @OneToMany(mappedBy = "incendio")
     private List<FocoCalor> focosCalor;
 
-
-   
+    @PrePersist
+    void asignarFechaRegistro() {
+        if (fechaRegistro == null) {
+            fechaRegistro = new Timestamp(System.currentTimeMillis());
+        }
+    }
 }

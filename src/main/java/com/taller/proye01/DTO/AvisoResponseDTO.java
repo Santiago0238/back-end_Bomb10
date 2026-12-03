@@ -28,4 +28,7 @@ public class AvisoResponseDTO {
     private String estado;
 
     private Timestamp fechaRegistro;
+
+    // Alertas a las que respalda este aviso (tabla alerta_aviso).
+    private java.util.List<Integer> idsAlertas;
 }

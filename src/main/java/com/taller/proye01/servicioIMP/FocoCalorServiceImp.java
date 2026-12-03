@@ -485,13 +485,16 @@ public class FocoCalorServiceImp implements FocoCalorService {
 	        // 3. Retornar el Timestamp ajustado a la hora local
 	        return Timestamp.valueOf(adquisicionBolivia.toLocalDateTime());
 	    }
+	    // Al asociar o quitar focos se actualizan la cantidad y el polígono del
+	    // área afectada (envolvente de los focos, ver PoligonoIncendio).
 	    private void actualizarCantidadFocosIncendio(Integer idIncendio) {
 	        Incendio incendio = incendioRepository.findById(idIncendio)
 	                .orElseThrow(() -> new RuntimeException("Incendio no encontrado"));
 
-	        int cantidad = focoCalorRepository.listarPorIncendio(idIncendio).size();
+	        List<FocoCalor> focos = focoCalorRepository.listarPorIncendio(idIncendio);
 
-	        incendio.setCantidadFocos(cantidad);
+	        incendio.setCantidadFocos(focos.size());
+	        incendio.setPoligono(PoligonoIncendio.desdeFocos(focos));
 
 	        incendioRepository.save(incendio);
 	    }

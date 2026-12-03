@@ -5,6 +5,7 @@ import java.util.List;
 
 import org.locationtech.jts.geom.Point;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -81,4 +82,10 @@ public interface IncendioRepo extends JpaRepository<Incendio, Integer> {
 	List<Incendio> buscarPorTexto(String texto);
 
 	boolean existsByNombreIgnoreCase(String nombre);
+
+	// fecha_registro no es actualizable desde la entidad (updatable = false);
+	// solo se usa para completar incendios antiguos que la tienen vacía.
+	@Modifying
+	@Query("UPDATE Incendio i SET i.fechaRegistro = :fecha WHERE i.id = :id AND i.fechaRegistro IS NULL")
+	int asignarFechaRegistro(@Param("id") Integer id, @Param("fecha") Timestamp fecha);
 }

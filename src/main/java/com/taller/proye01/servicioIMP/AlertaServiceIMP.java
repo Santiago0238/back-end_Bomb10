@@ -8,13 +8,16 @@ import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.GeometryFactory;
 import org.locationtech.jts.geom.Point;
 import org.locationtech.jts.geom.PrecisionModel;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.taller.proye01.DTO.AlertaRequestDTO;
 import com.taller.proye01.model.Alerta;
 import com.taller.proye01.model.Comunidad;
 import com.taller.proye01.model.Usuario;
+import com.taller.proye01.repository.AlertaAvisoRepo;
 import com.taller.proye01.repository.AlertaRepo;
 import com.taller.proye01.repository.NotificacionRepo;
 import com.taller.proye01.repository.comunidadRepo;
@@ -33,6 +36,8 @@ public class AlertaServiceIMP implements AlertaService {
     private final NotificacionService notificacionService;
     
     private final NotificacionRepo notificacionrepo;
+
+    private final AlertaAvisoRepo alertaAvisoRepo;
     
     private final GeometryFactory geometryFactory =
             new GeometryFactory(
@@ -45,13 +50,15 @@ public class AlertaServiceIMP implements AlertaService {
             NotificacionRepo notificacionrepo,
             UsuarioRepo usuarioRepository,
             comunidadRepo comunidadRepository,
-            NotificacionService notificacionService) {
+            NotificacionService notificacionService,
+            AlertaAvisoRepo alertaAvisoRepo) {
 
         this.alertaRepo = alertaRepository;
         this.usuarioRepo = usuarioRepository;
         this.comunidadRepository = comunidadRepository;
         this.notificacionService = notificacionService;
         this.notificacionrepo = notificacionrepo;
+        this.alertaAvisoRepo = alertaAvisoRepo;
     }
 
     // =========================================================
@@ -78,12 +85,19 @@ public class AlertaServiceIMP implements AlertaService {
             );
         }
 
+        return buscarExistente(id);
+    }
+
+    // Caso de uso "Modificar alerta", curso alternativo 2A: si la alerta no
+    // existe no se permite continuar (404 con motivo legible).
+    private Alerta buscarExistente(Integer id) {
+        if (id == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "El ID de la alerta es obligatorio");
+        }
         return alertaRepo.findById(id)
-                .orElseThrow(() ->
-                        new RuntimeException(
-                                "Alerta no encontrada"
-                        )
-                );
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "La alerta #" + id + " no existe o fue eliminada"));
     }
 
     // =========================================================
@@ -118,6 +132,8 @@ public class AlertaServiceIMP implements AlertaService {
 
      
         notificacionrepo.deleteByAlertaId(id);
+        // Avisos asociados (alerta_aviso): se quita la relación, no el aviso.
+        alertaAvisoRepo.eliminarPorAlerta(id);
 
     
         alertaRepo.delete(alerta);
@@ -307,29 +323,7 @@ public class AlertaServiceIMP implements AlertaService {
         // COMUNIDAD
         // -----------------------------------------------------
 
-        if (dto.getIdComunidad() != null) {
-
-            Comunidad comunidad =
-                    comunidadRepository.findById(
-                            dto.getIdComunidad()
-                    ).orElseThrow(() ->
-                            new RuntimeException(
-                                    "Comunidad no encontrada"
-                            )
-                    );
-
-  
-
-        } else {
-
-            Comunidad cercana =
-                    buscarComunidadMasCercana(
-                            dto.getLatitud(),
-                            dto.getLongitud()
-                    );
-
-           
-        }
+        alerta.setComunidad(resolverComunidad(dto));
 
         // -----------------------------------------------------
         // FECHAS
@@ -358,26 +352,22 @@ public class AlertaServiceIMP implements AlertaService {
             Integer id,
             AlertaRequestDTO dto) {
 
-        if (id == null) {
-            throw new RuntimeException(
-                    "El ID de la alerta es obligatorio"
-            );
-        }
-
         if (dto == null) {
-            throw new RuntimeException(
-                    "La información de la alerta es obligatoria"
-            );
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "La información de la alerta es obligatoria");
         }
 
-        Alerta alerta =
-                alertaRepo.findById(id)
-                        .orElseThrow(() ->
-                                new RuntimeException(
-                                        "Alerta no encontrada"
-                                )
-                        );
+        // 2A: la alerta debe existir.
+        Alerta alerta = buscarExistente(id);
 
+        // Una alerta cerrada es histórica: ya no se modifica.
+        if ("CERRADA".equalsIgnoreCase(alerta.getEstado())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Una alerta cerrada no se puede modificar");
+        }
+
+        // 6A: si los datos son inválidos se lanza 400 antes de tocar la entidad,
+        // así la tabla alerta no se actualiza.
         validarDatos(
                 dto.getTipoIncendio(),
                 dto.getNivel(),
@@ -408,52 +398,15 @@ public class AlertaServiceIMP implements AlertaService {
                 )
         );
 
-        // -----------------------------------------------------
-        // USUARIO
-        // -----------------------------------------------------
-
-        if (dto.getIdUsuario() != null) {
-
-            Usuario usuario =
-                    usuarioRepo.findById(
-                            dto.getIdUsuario()
-                    ).orElseThrow(() ->
-                            new RuntimeException(
-                                    "Usuario no encontrado"
-                            )
-                    );
-
-            alerta.setUsuario(usuario);
+        // El usuario de la alerta es quien la emitió: modificarla no cambia
+        // el autor. Solo se completa si el registro antiguo no lo tenía.
+        if (alerta.getUsuario() == null && dto.getIdUsuario() != null) {
+            usuarioRepo.findById(dto.getIdUsuario()).ifPresent(alerta::setUsuario);
         }
 
-        // -----------------------------------------------------
-        // COMUNIDAD
-        // -----------------------------------------------------
+        alerta.setComunidad(resolverComunidad(dto));
 
-        if (dto.getIdComunidad() != null) {
-
-            Comunidad comunidad =
-                    comunidadRepository.findById(
-                            dto.getIdComunidad()
-                    ).orElseThrow(() ->
-                            new RuntimeException(
-                                    "Comunidad no encontrada"
-                            )
-                    );
-
-          
-
-        } else {
-
-            Comunidad cercana =
-                    buscarComunidadMasCercana(
-                            dto.getLatitud(),
-                            dto.getLongitud()
-                    );
-
-          
-        }
-
+        // Paso 7: fecha de la modificación.
         alerta.setFechaActualizacion(
                 new Timestamp(
                         System.currentTimeMillis()
@@ -688,6 +641,20 @@ public class AlertaServiceIMP implements AlertaService {
     }
 
     // =========================================================
+    // COMUNIDAD DE LA ALERTA
+    // La elegida en el formulario; si no se elige, la más cercana.
+    // =========================================================
+
+    private Comunidad resolverComunidad(AlertaRequestDTO dto) {
+        if (dto.getIdComunidad() != null) {
+            return comunidadRepository.findById(dto.getIdComunidad())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "La comunidad seleccionada no existe"));
+        }
+        return buscarComunidadMasCercana(dto.getLatitud(), dto.getLongitud());
+    }
+
+    // =========================================================
     // BUSCAR COMUNIDAD MÁS CERCANA
     // =========================================================
 
@@ -748,7 +715,7 @@ public class AlertaServiceIMP implements AlertaService {
         if (latitud == null
                 || longitud == null) {
 
-            throw new RuntimeException(
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "La ubicación de la alerta es obligatoria"
             );
         }
@@ -756,7 +723,7 @@ public class AlertaServiceIMP implements AlertaService {
         if (latitud < -90
                 || latitud > 90) {
 
-            throw new RuntimeException(
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "La latitud no es válida"
             );
         }
@@ -764,7 +731,7 @@ public class AlertaServiceIMP implements AlertaService {
         if (longitud < -180
                 || longitud > 180) {
 
-            throw new RuntimeException(
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "La longitud no es válida"
             );
         }
@@ -782,7 +749,7 @@ public class AlertaServiceIMP implements AlertaService {
         if (tipoIncendio == null
                 || tipoIncendio.isBlank()) {
 
-            throw new RuntimeException(
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "El tipo de incendio es obligatorio"
             );
         }
@@ -790,7 +757,7 @@ public class AlertaServiceIMP implements AlertaService {
         if (nivel == null
                 || nivel.isBlank()) {
 
-            throw new RuntimeException(
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "El nivel de la alerta es obligatorio"
             );
         }
@@ -798,9 +765,20 @@ public class AlertaServiceIMP implements AlertaService {
         if (descripcion == null
                 || descripcion.isBlank()) {
 
-            throw new RuntimeException(
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "La descripción de la alerta es obligatoria"
             );
+        }
+
+        // Límites de las columnas de la tabla alerta.
+        if (tipoIncendio.trim().length() > 100) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "El tipo de incendio no puede superar 100 caracteres");
+        }
+
+        if (descripcion.trim().length() > 255) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "La descripción no puede superar 255 caracteres");
         }
     }
 
@@ -818,7 +796,7 @@ public class AlertaServiceIMP implements AlertaService {
                 && !nivelNormalizado.equals("MEDIA")
                 && !nivelNormalizado.equals("ALTA")) {
 
-            throw new RuntimeException(
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Nivel no válido. "
                             + "Niveles permitidos: "
                             + "BAJA, MEDIA, ALTA"

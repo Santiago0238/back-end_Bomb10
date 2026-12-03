@@ -46,4 +46,32 @@ public class Ruta {
     @JsonIgnore 
     @OneToMany(mappedBy = "ruta", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<PuntoRuta> puntos;
+
+    // ---------- Verificación de la ruta ----------
+    // PENDIENTE (cargada, sin revisar), VERIFICADA o RECHAZADA.
+    public static final String VERIFICACION_PENDIENTE = "PENDIENTE";
+    public static final String VERIFICACION_VERIFICADA = "VERIFICADA";
+    public static final String VERIFICACION_RECHAZADA = "RECHAZADA";
+
+    @Column(name = "estado_verificacion", length = 20)
+    private String estadoVerificacion;
+
+    // Usuario que revisó la ruta (sesión de quien pulsó "Verificar").
+    @JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "verificado_por")
+    private Usuario verificadoPor;
+
+    @Column(name = "fecha_verificacion")
+    private Timestamp fechaVerificacion;
+
+    @Column(name = "observacion_verificacion", length = 500)
+    private String observacionVerificacion;
+
+    @PrePersist
+    void estadoInicial() {
+        if (estadoVerificacion == null || estadoVerificacion.isBlank()) {
+            estadoVerificacion = VERIFICACION_PENDIENTE;
+        }
+    }
 }

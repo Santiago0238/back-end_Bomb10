@@ -13,6 +13,12 @@ public interface RutaService {
 
     List<RutaDTO> listarRutas();
 
+    /** Listado de gestión: datos de la ruta, quién la cargó y su verificación. */
+    List<Map<String, Object>> listarParaGestion();
+
+    /** Cambia el estado de verificación (PENDIENTE, VERIFICADA o RECHAZADA). */
+    Map<String, Object> verificarRuta(Integer id, String estado, String observacion, Integer idVerificador);
+
     Map<String, Object> listarComoGeoJSON();
 
     Map<String, Object> registrarRuta(Map<String, Object> payload);

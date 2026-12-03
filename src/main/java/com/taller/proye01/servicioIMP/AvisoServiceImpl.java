@@ -18,6 +18,7 @@ import com.taller.proye01.DTO.AvisoRequestDTO;
 import com.taller.proye01.DTO.AvisoResponseDTO;
 import com.taller.proye01.model.Alerta;
 import com.taller.proye01.model.Aviso;
+import com.taller.proye01.repository.AlertaAvisoRepo;
 import com.taller.proye01.repository.AvisoRepo;
 import com.taller.proye01.servicio.AvisoService;
 
@@ -25,6 +26,7 @@ import com.taller.proye01.servicio.AvisoService;
 public class AvisoServiceImpl implements AvisoService {
 
     private final AvisoRepo avisoRepo;
+    private final AlertaAvisoRepo alertaAvisoRepo;
 
     private final GeometryFactory geometryFactory =
             new GeometryFactory(
@@ -32,8 +34,9 @@ public class AvisoServiceImpl implements AvisoService {
                     4326
             );
 
-    public AvisoServiceImpl(AvisoRepo avisoRepo) {
+    public AvisoServiceImpl(AvisoRepo avisoRepo, AlertaAvisoRepo alertaAvisoRepo) {
         this.avisoRepo = avisoRepo;
+        this.alertaAvisoRepo = alertaAvisoRepo;
     }
 
     @Override
@@ -224,7 +227,8 @@ public class AvisoServiceImpl implements AvisoService {
                 longitud,
                 aviso.getNivelConfianza(),
                 aviso.getEstado(),
-                aviso.getFechaRegistro()
+                aviso.getFechaRegistro(),
+                aviso.getId() != null ? alertaAvisoRepo.idsAlertasDeAviso(aviso.getId()) : java.util.List.of()
         );
     }
 
@@ -344,8 +348,8 @@ public class AvisoServiceImpl implements AvisoService {
 	                .orElseThrow(() -> new RuntimeException(
 	                        "No se encontró el aviso con id: " + id
 	                ));
-		  
-		  
+		// Primero las asociaciones con alertas (clave foránea de alerta_aviso).
+		alertaAvisoRepo.eliminarPorAviso(id);
 		avisoRepo.deleteById(id);
 	
 	}

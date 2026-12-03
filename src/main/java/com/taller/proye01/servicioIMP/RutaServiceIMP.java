@@ -31,6 +31,11 @@ import com.taller.proye01.model.PuntoRuta;
 import com.taller.proye01.model.Ruta;
 import com.taller.proye01.repository.PuntoRutaRepo;
 import com.taller.proye01.repository.RutaRepo;
+import com.taller.proye01.repository.UsuarioRepo;
+import com.taller.proye01.model.Usuario;
+import java.util.LinkedHashMap;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import com.taller.proye01.servicio.RutaService;
 import java.nio.charset.StandardCharsets;
 
@@ -43,12 +48,78 @@ public class RutaServiceIMP implements RutaService {
 
 	private final RutaRepo rutaRepo;
 	private final PuntoRutaRepo puntoRutaRepo;
+	private final UsuarioRepo usuarioRepo;
 
 	private final GeometryFactory geometryFactory = new GeometryFactory(new PrecisionModel(), 4326);
 
-	public RutaServiceIMP(RutaRepo rutaRepo, PuntoRutaRepo puntoRutaRepo) {
+	public RutaServiceIMP(RutaRepo rutaRepo, PuntoRutaRepo puntoRutaRepo, UsuarioRepo usuarioRepo) {
 		this.rutaRepo = rutaRepo;
 		this.puntoRutaRepo = puntoRutaRepo;
+		this.usuarioRepo = usuarioRepo;
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public List<Map<String, Object>> listarParaGestion() {
+		return rutaRepo.listarConUsuarios().stream().map(this::convertirParaGestion).toList();
+	}
+
+	@Override
+	@Transactional
+	public Map<String, Object> verificarRuta(Integer id, String estado, String observacion, Integer idVerificador) {
+		Ruta ruta = rutaRepo.findById(id)
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Ruta no encontrada"));
+
+		String nuevoEstado = estado == null ? "" : estado.trim().toUpperCase();
+		if (!List.of(Ruta.VERIFICACION_PENDIENTE, Ruta.VERIFICACION_VERIFICADA, Ruta.VERIFICACION_RECHAZADA)
+				.contains(nuevoEstado)) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+					"Estado de verificación inválido. Use PENDIENTE, VERIFICADA o RECHAZADA");
+		}
+
+		String texto = observacion == null ? null : observacion.trim();
+		if (texto != null && texto.isEmpty()) texto = null;
+		if (texto != null && texto.length() > 500) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La observación admite como máximo 500 caracteres");
+		}
+		if (Ruta.VERIFICACION_RECHAZADA.equals(nuevoEstado) && texto == null) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Indique el motivo del rechazo en la observación");
+		}
+
+		ruta.setEstadoVerificacion(nuevoEstado);
+		ruta.setObservacionVerificacion(texto);
+		if (Ruta.VERIFICACION_PENDIENTE.equals(nuevoEstado)) {
+			// Volver a pendiente borra quién y cuándo la revisó.
+			ruta.setVerificadoPor(null);
+			ruta.setFechaVerificacion(null);
+		} else {
+			Usuario verificador = usuarioRepo.findById(idVerificador)
+					.orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Debe iniciar sesión"));
+			ruta.setVerificadoPor(verificador);
+			ruta.setFechaVerificacion(new Timestamp(System.currentTimeMillis()));
+		}
+
+		return convertirParaGestion(rutaRepo.save(ruta));
+	}
+
+	private Map<String, Object> convertirParaGestion(Ruta ruta) {
+		Map<String, Object> datos = new LinkedHashMap<>();
+		datos.put("id", ruta.getId());
+		datos.put("nombre", ruta.getNombre());
+		datos.put("descripcion", ruta.getDescripcion());
+		datos.put("distanciaKm", ruta.getDistanciaKm());
+		datos.put("fechaCreacion", ruta.getFechaCreacion());
+		datos.put("usuarioId", ruta.getUsuarioId());
+		datos.put("usuarioNombre", ruta.getUsuario() != null ? ruta.getUsuario().getNombre() : null);
+		datos.put("usuarioCorreo", ruta.getUsuario() != null ? ruta.getUsuario().getCorreo() : null);
+		// Rutas cargadas antes de existir la verificación: se consideran pendientes.
+		datos.put("estadoVerificacion", ruta.getEstadoVerificacion() != null
+				? ruta.getEstadoVerificacion() : Ruta.VERIFICACION_PENDIENTE);
+		datos.put("verificadoPorId", ruta.getVerificadoPor() != null ? ruta.getVerificadoPor().getId() : null);
+		datos.put("verificadoPorNombre", ruta.getVerificadoPor() != null ? ruta.getVerificadoPor().getNombre() : null);
+		datos.put("fechaVerificacion", ruta.getFechaVerificacion());
+		datos.put("observacionVerificacion", ruta.getObservacionVerificacion());
+		return datos;
 	}
 
 	@Override
