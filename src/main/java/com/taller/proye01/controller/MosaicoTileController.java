@@ -44,6 +44,8 @@ public class MosaicoTileController {
 	private String eoxBaseUrl;
 
 	private static final int TAMANO_TESELA = 256;
+	// Zoom 10 = 153 m/px; el límite de Sentinel Hub es 200 m/px.
+	private static final int ZOOM_MINIMO_SENTINEL = 10;
 	@Value("${sig.mosaicos.sentinelhub.dias-busqueda}")
 	private int diasBusquedaSentinel;
 
@@ -81,6 +83,11 @@ public class MosaicoTileController {
 
 		if (sentinelHubInstanceId == null || sentinelHubInstanceId.isBlank()) {
 			return ResponseEntity.status(503).build();
+		}
+
+		// Más lejos, Sentinel Hub responde 200 con el error dibujado en la imagen.
+		if (z < ZOOM_MINIMO_SENTINEL) {
+			return ResponseEntity.badRequest().build();
 		}
 
 		LocalDate fechaConsulta = fecha != null ? fecha : LocalDate.now();
