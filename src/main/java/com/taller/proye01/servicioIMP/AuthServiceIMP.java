@@ -14,6 +14,7 @@ import com.taller.proye01.model.Usuario;
 import com.taller.proye01.repository.RolModuloRepo;
 import com.taller.proye01.repository.UsuarioRepo;
 import com.taller.proye01.security.JwtService;
+import com.taller.proye01.security.LoginAttemptService;
 import com.taller.proye01.servicio.AuthService;
 
 @Service
@@ -23,16 +24,19 @@ public class AuthServiceIMP implements AuthService {
     private final RolModuloRepo rolModuloRepo;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final LoginAttemptService loginAttemptService;
 
     public AuthServiceIMP(
             UsuarioRepo usuarioRepo,
             RolModuloRepo rolModuloRepo,
             PasswordEncoder passwordEncoder,
-            JwtService jwtService) {
+            JwtService jwtService,
+            LoginAttemptService loginAttemptService) {
         this.usuarioRepo = usuarioRepo;
         this.rolModuloRepo = rolModuloRepo;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.loginAttemptService = loginAttemptService;
     }
 
     @Override
@@ -46,16 +50,25 @@ public class AuthServiceIMP implements AuthService {
             );
         }
 
+        String correoNormalizado = correo.trim().toLowerCase();
+
+        // Bloqueo temporal por demasiados intentos fallidos (fuerza bruta).
+        loginAttemptService.verificarBloqueo(correoNormalizado);
+
         // Buscar al usuario por correo (ignorando mayúsculas/minúsculas)
         Usuario usuario = usuarioRepo
-                .findByCorreoIgnoreCase(correo.trim())
-                .orElseThrow(() -> new ResponseStatusException(
-                    HttpStatus.UNAUTHORIZED,
-                    "El correo electrónico no está registrado"
-                ));
+                .findByCorreoIgnoreCase(correoNormalizado)
+                .orElseThrow(() -> {
+                    loginAttemptService.registrarFallo(correoNormalizado);
+                    return new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED,
+                        "El correo electrónico no está registrado"
+                    );
+                });
 
         // Verificar si la contraseña coincide
         if (usuario.getContra() == null || !passwordEncoder.matches(contra, usuario.getContra())) {
+            loginAttemptService.registrarFallo(correoNormalizado);
             throw new ResponseStatusException(
                 HttpStatus.UNAUTHORIZED,
                 "Contraseña incorrecta"
@@ -64,6 +77,9 @@ public class AuthServiceIMP implements AuthService {
 
         // Construcción de la sesión y validaciones de estado/rol
         SesionUsuario sesion = construirSesion(usuario);
+
+        // Credenciales correctas: reinicia el contador de intentos fallidos.
+        loginAttemptService.registrarExito(correoNormalizado);
 
         Map<String, Object> respuesta = new LinkedHashMap<>();
         respuesta.put("token", jwtService.generarToken(usuario.getId()));
